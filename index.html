@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lシステム 植物フラクタル</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center p-4">
+<h1 class="text-2xl font-bold mt-4 mb-2">Lシステム 植物フラクタル</h1>
+<p class="text-gray-400 text-sm mb-4">タートルグラフィクスで植物の枝分かれを描画します</p>
+
+<div class="flex flex-wrap gap-4 mb-4 justify-center">
+  <div class="flex flex-col items-center">
+    <label class="text-xs text-gray-400 mb-1">植物プリセット</label>
+    <select id="preset" class="bg-gray-700 text-white rounded px-2 py-1 text-sm" aria-label="植物プリセット">
+      <option value="plant1">植物A (古典)</option>
+      <option value="plant2">植物B (茂み)</option>
+      <option value="tree">ツリー</option>
+      <option value="seaweed">海藻</option>
+      <option value="sierpinski">シェルピンスキー</option>
+    </select>
+  </div>
+  <div class="flex flex-col items-center">
+    <label class="text-xs text-gray-400 mb-1">反復回数</label>
+    <input type="range" id="iterations" min="1" max="7" value="5" class="w-32" aria-label="反復回数">
+    <span id="iter-val" class="text-yellow-400 text-sm">5</span>
+  </div>
+  <div class="flex flex-col items-center">
+    <label class="text-xs text-gray-400 mb-1">角度 (°)</label>
+    <input type="range" id="angle" min="10" max="45" value="25" class="w-32" aria-label="分岐角度">
+    <span id="angle-val" class="text-yellow-400 text-sm">25°</span>
+  </div>
+  <div class="flex flex-col items-center">
+    <label class="text-xs text-gray-400 mb-1">線長</label>
+    <input type="range" id="lineLen" min="2" max="15" value="6" class="w-32" aria-label="線の長さ">
+    <span id="len-val" class="text-yellow-400 text-sm">6</span>
+  </div>
+</div>
+
+<button id="drawBtn" class="bg-green-600 hover:bg-green-500 font-bold px-6 py-2 rounded mb-4" aria-label="描画">描画</button>
+
+<canvas id="canvas" width="520" height="560" class="border border-gray-700 rounded-lg bg-black"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const presets = {
+  plant1: { axiom: 'X', rules: { X: 'F+[[X]-X]-F[-FX]+X', F: 'FF' }, startAngle: -90, color: '#4caf50' },
+  plant2: { axiom: 'F', rules: { F: 'FF+[+F-F-F]-[-F+F+F]' }, startAngle: -90, color: '#66bb6a' },
+  tree:   { axiom: 'F', rules: { F: 'F[+F]F[-F][F]' }, startAngle: -90, color: '#8d6e63' },
+  seaweed:{ axiom: 'F', rules: { F: 'F[+F][-F]F' }, startAngle: -80, color: '#26a69a' },
+  sierpinski: { axiom: 'A', rules: { A: 'B-A-B', B: 'A+B+A' }, startAngle: 0, color: '#ff7043' },
+};
+
+function expand(axiom, rules, n) {
+  let s = axiom;
+  for (let i = 0; i < n; i++) {
+    let ns = '';
+    for (const c of s) ns += (rules[c] || c);
+    s = ns;
+    if (s.length > 200000) break; // safety cap
+  }
+  return s;
+}
+
+function draw() {
+  const preset = presets[document.getElementById('preset').value];
+  const n = parseInt(document.getElementById('iterations').value);
+  const angleDeg = parseFloat(document.getElementById('angle').value);
+  const lineLen = parseFloat(document.getElementById('lineLen').value);
+
+  const str = expand(preset.axiom, preset.rules, n);
+
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0, 0, W, H);
+
+  let x = W/2, y = H - 20;
+  let dir = preset.startAngle * Math.PI / 180;
+  const stack = [];
+  const angleRad = angleDeg * Math.PI / 180;
+
+  ctx.strokeStyle = preset.color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+
+  let depth = 0;
+  for (const c of str) {
+    if (c === 'F' || c === 'A' || c === 'B') {
+      const nx = x + lineLen * Math.cos(dir);
+      const ny = y + lineLen * Math.sin(dir);
+      // Color by depth
+      const hue = 120 - depth * 8;
+      ctx.strokeStyle = `hsl(${hue},70%,${50+depth*3}%)`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+      x = nx; y = ny;
+    } else if (c === '+') {
+      dir += angleRad;
+    } else if (c === '-') {
+      dir -= angleRad;
+    } else if (c === '[') {
+      stack.push({ x, y, dir, depth });
+      depth++;
+    } else if (c === ']') {
+      const s = stack.pop();
+      if (s) { x = s.x; y = s.y; dir = s.dir; depth = s.depth; }
+    }
+  }
+}
+
+document.getElementById('drawBtn').addEventListener('click', draw);
+
+document.getElementById('iterations').addEventListener('input', e => {
+  document.getElementById('iter-val').textContent = e.target.value;
+});
+document.getElementById('angle').addEventListener('input', e => {
+  document.getElementById('angle-val').textContent = e.target.value + '°';
+});
+document.getElementById('lineLen').addEventListener('input', e => {
+  document.getElementById('len-val').textContent = e.target.value;
+});
+
+draw();
+</script>
+</body>
+</html>
